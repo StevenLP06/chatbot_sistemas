@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tutor IA · Sistemas Inteligentes</title>
+  <meta name="description" content="Chatbot tutor de la asignatura Sistemas Inteligentes, construido con BESSER Agentic Framework.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="marca">
+      <span class="logo" aria-hidden="true">🤖</span>
+      <div>
+        <strong>Tutor IA</strong>
+        <span class="sub">Sistemas Inteligentes</span>
+      </div>
+    </div>
+    <button class="boton-sec" id="reiniciar" type="button" title="Empezar una conversación nueva">Nueva conversación</button>
+  </header>
+
+  <main class="contenedor">
+    <section class="presentacion" aria-labelledby="titulo">
+      <p class="etiqueta">Proyecto de Sistemas Inteligentes</p>
+      <h1 id="titulo">Tu tutor de IA, entrenado con las diapositivas del curso</h1>
+      <p class="intro">Pregunta cualquier tema, ponte a prueba con un quiz o mira en acción los algoritmos vistos en clase.</p>
+
+      <div class="modos">
+        <button class="modo" type="button" data-enviar="Consultar">
+          <span class="icono" aria-hidden="true">📚</span>
+          <span><strong>Consultar un tema</strong><small>Respuestas con la diapositiva de origen</small></span>
+        </button>
+        <button class="modo" type="button" data-enviar="Quiz">
+          <span class="icono" aria-hidden="true">📝</span>
+          <span><strong>Hacer un quiz</strong><small>5 preguntas con corrección inmediata</small></span>
+        </button>
+        <button class="modo" type="button" data-enviar="Laboratorio">
+          <span class="icono" aria-hidden="true">🧪</span>
+          <span><strong>Laboratorio</strong><small>Búsquedas, A* y algoritmos genéticos</small></span>
+        </button>
+      </div>
+
+      <div class="tecnologia">
+        <span>BESSER Agentic Framework</span>
+        <span>RAG híbrido</span>
+        <span>Clasificador de intents</span>
+        <span>LLM vía OpenRouter</span>
+      </div>
+      <p class="equipo">Equipo: <span id="equipo">Saray Cerquera · Sebastián Zapata · Steven López</span></p>
+    </section>
+
+    <section class="chat" aria-label="Conversación con Tutor IA">
+      <div class="chat-cabecera">
+        <span class="avatar" aria-hidden="true">🤖</span>
+        <div>
+          <strong>Tutor IA</strong>
+          <span class="estado" id="estado"><i></i><span>Conectando…</span></span>
+        </div>
+      </div>
+      <div class="mensajes" id="mensajes" aria-live="polite"></div>
+      <div class="escribiendo" id="escribiendo" hidden><span></span><span></span><span></span></div>
+      <form class="entrada" id="formulario" autocomplete="off">
+        <input id="texto" type="text" placeholder="Escribe tu pregunta… (ej. ¿qué es una heurística?)" aria-label="Mensaje" maxlength="1000">
+        <button type="submit" id="enviar" aria-label="Enviar">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>
+        </button>
+      </form>
+    </section>
+  </main>
+
+  <script src="vendor/marked.min.js"></script>
+  <script src="vendor/purify.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

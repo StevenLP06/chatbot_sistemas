@@ -1,0 +1,17 @@
+# Configuración del agente Tutor IA (BESSER Agentic Framework)
+# La clave de OpenRouter NO va aquí: se define en la variable de entorno OPENROUTER_API_KEY.
+agent:
+  check_transitions_delay: 1
+
+nlp:
+  language: es
+  region: CO
+  timezone: America/Bogota
+  pre_processing: True
+  intent_threshold: 0.6
+
+platforms:
+  websocket:
+    host: 0.0.0.0
+    port: 7860
+    max_size: 10485760

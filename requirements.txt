@@ -1,0 +1,28 @@
+# Dependencias del Tutor IA (versión liviana, probada con Python 3.11).
+# IMPORTANTE: BAF se instala aparte con --no-deps para no descargar PyTorch, Streamlit, etc.:
+#   pip install -r requirements.txt
+#   pip install --no-deps besser-agentic-framework==4.6.1
+
+# Dependencias que BAF necesita para lo que usa este proyecto
+websockets==11.0.3
+websocket-client==1.6.4
+PyYAML==6.0.2
+snowballstemmer==2.2.0
+nltk==3.10.4
+numpy==1.26.4
+pandas==2.3.3
+SQLAlchemy==2.0.29
+dateparser==1.1.8
+text2num==2.5.0
+python-telegram-bot==21.0
+gidgethub==5.3.0
+gidgetlab==2.1.0
+aiohttp>=3.14.4,<4
+cachetools
+
+# Dependencias del Tutor IA
+openai==1.93.0
+langchain-core==0.3.86
+langchain-text-splitters==0.3.11
+pypdf==6.21.4
+rank-bm25==0.2.2
