@@ -1,12 +1,14 @@
 """Base de conocimiento del Tutor IA: carga las diapositivas en PDF y arma el RAG de BAF."""
 from __future__ import annotations
 
+import difflib
 import hashlib
 import logging
 import math
 import os
 import re
 import unicodedata
+from collections import Counter
 from pathlib import Path
 
 import snowballstemmer
@@ -56,10 +58,15 @@ los mas me mi mis muy no nos o otra otro para pero por porque que quien se sea s
 te tiene tienen tu un una uno unos y ya yo cómo qué cuál funciona explica explicame dime""".split())
 
 
+def _sin_tildes(texto: str) -> str:
+    texto = unicodedata.normalize('NFD', texto)
+    return ''.join(ch for ch in texto if unicodedata.category(ch) != 'Mn')
+
+
 def tokenizar(texto: str) -> list[str]:
     """Tokenizador en español para BM25: minúsculas, sin tildes, sin palabras vacías y con raíz (stemming)."""
-    texto = unicodedata.normalize('NFD', texto.lower())
-    texto = ''.join(ch for ch in texto if unicodedata.category(ch) != 'Mn')
+    texto = _sin_tildes(texto.lower())
+    texto = re.sub(r'\ba\s?\*', ' aestrella ', texto)  # "A*" no debe perderse como la palabra vacía "a"
     palabras = [p for p in re.findall(r'[a-z0-9]+', texto) if p not in _STOPWORDS and len(p) > 1]
     return _STEMMER.stemWords(palabras)
 
@@ -149,11 +156,43 @@ class BuscadorBM25:
         from rank_bm25 import BM25Okapi
         self.fragmentos = fragmentos
         self.bm25 = BM25Okapi([tokenizar(f.page_content) or ['_'] for f in fragmentos])
+        # Vocabulario del curso (palabra sin tildes -> forma escrita más común) para corregir erratas
+        formas = Counter()
+        for f in fragmentos:
+            formas.update(p.lower() for p in re.findall(r'[^\W\d_]{4,}', f.page_content))
+        self.vocabulario = {}
+        for forma, _ in formas.most_common():
+            self.vocabulario.setdefault(_sin_tildes(forma), forma)
 
-    def buscar(self, pregunta: str, k: int) -> list[Document]:
+    def corregir(self, pregunta: str) -> tuple[str, dict]:
+        """Corrige erratas comparando cada palabra con el vocabulario de las diapositivas.
+
+        'Cómo funciona el peceptrón?' -> 'Cómo funciona el perceptrón?'. Solo cambia palabras de 5 o más
+        letras que no aparecen en el curso y que se parecen mucho (>= 80 %) a una que sí aparece.
+        """
+        cambios = {}
+
+        def reemplazar(m):
+            palabra = m.group(0)
+            base = _sin_tildes(palabra.lower())
+            if len(base) < 5 or base in self.vocabulario or base in _STOPWORDS:
+                return palabra
+            parecidas = difflib.get_close_matches(base, self.vocabulario.keys(), n=1, cutoff=0.8)
+            if not parecidas:
+                return palabra
+            cambios[palabra] = self.vocabulario[parecidas[0]]
+            return cambios[palabra]
+
+        return re.sub(r'[^\W\d_]+', reemplazar, pregunta), cambios
+
+    def buscar_con_puntaje(self, pregunta: str, k: int) -> list[tuple[Document, float]]:
+        pregunta, _ = self.corregir(pregunta)
         puntajes = self.bm25.get_scores(tokenizar(pregunta) or ['_'])
         orden = sorted(range(len(puntajes)), key=lambda i: puntajes[i], reverse=True)
-        return [self.fragmentos[i] for i in orden[:k] if puntajes[i] > 0]
+        return [(self.fragmentos[i], float(puntajes[i])) for i in orden[:k] if puntajes[i] > 0]
+
+    def buscar(self, pregunta: str, k: int) -> list[Document]:
+        return [doc for doc, _ in self.buscar_con_puntaje(pregunta, k)]
 
 
 def _crear_almacen(fragmentos: list[Document], embeddings: Embeddings, carpeta_indice: str):
@@ -186,20 +225,34 @@ def crear_rag(agent, llm_name: str, carpeta_pdf: str, carpeta_indice: str, promp
             self.peso_bm25 = peso_bm25
 
         def run_retrieval(self, question: str, k: int = None) -> list[Document]:
+            """Fusiona los rankings con RRF y guarda en cada fragmento sus puntajes (para el panel de transparencia)."""
             k = k or self.k
-            listas = [(self.buscador_bm25.buscar(question, k * 2), self.peso_bm25)]
+            consulta, cambios = self.buscador_bm25.corregir(question)  # tolera erratas: peceptrón -> perceptrón
+            if cambios:
+                logger.info('Consulta corregida: %s', cambios)
+            listas = [('bm25', self.buscador_bm25.buscar_con_puntaje(consulta, k * 2), self.peso_bm25)]
             try:
-                listas.append((self.vector_store.similarity_search(question, k=k * 2), 1 - self.peso_bm25))
+                listas.append(('vector', self.vector_store.similarity_search_with_score(consulta, k=k * 2),
+                               1 - self.peso_bm25))
             except Exception as error:  # sin embeddings disponibles se usa solo BM25
                 logger.warning('Búsqueda vectorial no disponible: %s', error)
-            puntajes, documentos = {}, {}
-            for lista, peso in listas:
-                for posicion, doc in enumerate(lista):
+            puntajes, documentos, detalle = {}, {}, {}
+            for nombre, lista, peso in listas:
+                for posicion, (doc, puntaje) in enumerate(lista):
                     clave = doc.page_content
                     documentos[clave] = doc
                     puntajes[clave] = puntajes.get(clave, 0.0) + peso / (60 + posicion)
+                    detalle.setdefault(clave, {})[nombre] = {'puesto': posicion + 1, 'puntaje': round(puntaje, 4)}
             mejores = sorted(puntajes, key=puntajes.get, reverse=True)[:k]
-            return [documentos[c] for c in mejores]
+            resultado = []
+            for clave in mejores:
+                original = documentos[clave]
+                metadatos = dict(original.metadata)
+                metadatos['recuperacion'] = {'rrf': round(puntajes[clave], 5), **detalle[clave]}
+                if cambios:
+                    metadatos['recuperacion']['correcciones'] = cambios
+                resultado.append(Document(page_content=original.page_content, metadata=metadatos))
+            return resultado
 
     documentos = cargar_diapositivas(carpeta_pdf)
     divisor = Divisor(chunk_size=1000, chunk_overlap=100)

@@ -1,0 +1,152 @@
+/* Tutor IA · extras.css — estilos de web/extras.js (laboratorio animado, panel RAG, comparar y QR).
+   Usa las variables de styles.css si existen; si cambiaste los nombres, ajusta solo este bloque. */
+.tx {
+  --tx-primario: var(--primario, #8b7bff);
+  --tx-suave: color-mix(in srgb, var(--tx-primario) 14%, transparent);
+  --tx-borde: var(--borde, rgba(255, 255, 255, .10));
+  --tx-texto: var(--texto, #eef1ff);
+  --tx-texto-suave: var(--texto-suave, #a6adcb);
+  --tx-superficie: var(--vidrio-2, rgba(255, 255, 255, .045));
+  --tx-superficie-2: var(--vidrio-3, rgba(255, 255, 255, .08));
+  --tx-solido: var(--fondo-2, #0a0c18);
+  --tx-acento: var(--primario-2, #22d3ee);
+  --tx-ok: #16a34a;
+  --tx-alerta: var(--aviso, #fbbf24);
+  --tx-mal: var(--peligro, #f87171);
+  --tx-bien: var(--acento, #34d399);
+  display: block; width: 100%; color: var(--tx-texto); font-size: 14px;
+}
+.tx-ancho { max-width: min(760px, 100%) !important; width: 100%; }
+.tx-titulo { font-weight: 700; font-size: 15px; margin-bottom: 6px; }
+.tx-desc { color: var(--tx-texto-suave); font-size: 13px; margin: 0 0 8px; }
+.tx-resumen { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.tx-resumen span { background: var(--tx-suave); border: 1px solid var(--tx-borde); border-radius: 999px; padding: 3px 10px; font-size: 12.5px; }
+.tx-accion { min-height: 1.5em; font-weight: 500; margin: 6px 0; }
+
+/* Controles de reproducción */
+.tx-controles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.tx-controles button, .tx-controles select, .tx-pestanas button {
+  font: inherit; font-size: 13px; border: 1px solid var(--tx-borde); background: var(--tx-superficie); color: var(--tx-texto);
+  border-radius: 8px; padding: 4px 9px; cursor: pointer;
+}
+.tx-controles button:hover, .tx-pestanas button:hover { border-color: var(--tx-primario); background: var(--tx-superficie-2); }
+.tx-controles select option { background: var(--tx-solido); color: var(--tx-texto); }
+.tx-controles .tx-play:hover, .tx-pestanas button.activa:hover { background: var(--tx-primario); filter: brightness(1.1); }
+.tx-controles .tx-play { background: var(--tx-primario); color: #fff; border-color: var(--tx-primario); min-width: 112px; }
+.tx-controles input[type=range] { flex: 1 1 120px; accent-color: var(--tx-primario); }
+.tx-contador { font-size: 12.5px; color: var(--tx-texto-suave); min-width: 110px; }
+.tx-pestanas { display: flex; gap: 6px; margin-bottom: 10px; }
+.tx-pestanas button.activa { background: var(--tx-primario); color: #fff; border-color: var(--tx-primario); }
+
+/* 8-puzle */
+.tx-puzzle { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.tx-lado { display: flex; gap: 10px; align-items: flex-end; }
+.tx-tablero { position: relative; width: 168px; height: 168px; background: var(--tx-suave); border-radius: 12px; border: 2px solid var(--tx-borde); flex-shrink: 0; }
+.tx-ficha {
+  position: absolute; top: 0; left: 0; width: 33.333%; height: 33.333%; display: grid; place-items: center;
+  font: 700 24px 'JetBrains Mono', ui-monospace, monospace; color: #fff; transition: transform .35s ease, background .35s;
+}
+.tx-ficha::before { content: ''; position: absolute; inset: 4px; border-radius: 9px; background: var(--tx-primario); z-index: -1; transition: background .35s; }
+.tx-tablero { isolation: isolate; }
+.tx-ficha.ok::before { background: var(--tx-ok); }
+.tx-tablero.mini { width: 66px; height: 66px; border-width: 1px; border-radius: 8px; }
+.tx-tablero.mini .tx-ficha { font-size: 11px; transition: none; }
+.tx-tablero.mini .tx-ficha::before { inset: 2px; border-radius: 4px; }
+.tx-meta-mini { display: flex; flex-direction: column; align-items: center; color: var(--tx-texto-suave); }
+.tx-info { flex: 1 1 220px; min-width: 200px; }
+.tx-ghf { display: flex; gap: 8px; flex-wrap: wrap; }
+.tx-ghf span { font-family: 'JetBrains Mono', ui-monospace, monospace; background: var(--tx-superficie); border: 1px solid var(--tx-borde); border-radius: 8px; padding: 3px 8px; }
+.tx-chips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 10px; max-height: 150px; overflow-y: auto; }
+.tx-chip { font-size: 10.5px; min-width: 22px; text-align: center; padding: 2px 3px; border-radius: 5px; background: var(--tx-borde); color: var(--tx-texto-suave); opacity: .35; }
+.tx-chip.visto { opacity: 1; background: color-mix(in srgb, var(--tx-mal) 28%, transparent); color: var(--tx-texto); }
+.tx-chip.camino.visto { background: color-mix(in srgb, var(--tx-bien) 32%, transparent); color: var(--tx-texto); }
+.tx-chip.actual { outline: 2px solid var(--tx-primario); outline-offset: 1px; }
+.tx-leyenda { width: 100%; font-size: 12px; color: var(--tx-texto-suave); display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-bottom: 4px; }
+.tx-leyenda i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: color-mix(in srgb, var(--tx-mal) 55%, transparent); }
+.tx-leyenda i.camino { background: color-mix(in srgb, var(--tx-bien) 60%, transparent); }
+.tx-leyenda i.mejor { background: var(--tx-primario); height: 3px; }
+.tx-leyenda i.prom { background: var(--tx-alerta); height: 3px; }
+
+/* Misioneros y caníbales */
+.tx-rio { display: grid; grid-template-columns: 1fr 1.3fr 1fr; height: 92px; border-radius: 12px; overflow: hidden; border: 1px solid var(--tx-borde); }
+.tx-orilla { background: color-mix(in srgb, var(--tx-bien) 20%, transparent); display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 4px; padding: 6px; }
+.tx-agua { position: relative; background: linear-gradient(180deg, color-mix(in srgb, var(--tx-acento) 30%, transparent), color-mix(in srgb, var(--tx-acento) 50%, transparent)); }
+.tx-bote { position: absolute; top: 50%; left: 6%; transform: translateY(-50%); font-size: 30px; transition: left .6s ease; }
+.tx-bote.derecha { left: calc(94% - 36px); transform: translateY(-50%) scaleX(-1); }
+.tx-m, .tx-c { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; font-size: 13px; }
+.tx-m { background: #2563eb; }
+.tx-c { background: #dc2626; }
+
+/* Algoritmo genético */
+.tx-zona-grafico { background: var(--tx-superficie); border: 1px solid var(--tx-borde); border-radius: 10px; padding: 4px; }
+.tx-grafico { width: 100%; height: auto; display: block; font-size: 10px; fill: var(--tx-texto-suave); }
+.tx-grafico .tx-rejilla { stroke: var(--tx-borde); }
+.tx-grafico path { fill: none; stroke-width: 2.5; }
+.tx-grafico .tx-l-mejor { stroke: var(--tx-primario); }
+.tx-grafico .tx-l-prom { stroke: var(--tx-alerta); stroke-dasharray: 5 3; }
+.tx-grafico .tx-p-mejor { fill: var(--tx-primario); }
+.tx-grafico .tx-p-prom { fill: var(--tx-alerta); }
+.tx-ag { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.tx-ruleta { width: 110px; height: 110px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; transition: background .4s; }
+.tx-ruleta span { width: 66px; height: 66px; border-radius: 50%; background: var(--tx-solido); display: grid; place-items: center; text-align: center; font-size: 11px; line-height: 1.2; }
+.tx table.tx-poblacion { display: table; flex: 1 1 300px; border-collapse: collapse; font-size: 12.5px; margin: 0; }
+.tx table.tx-poblacion th, .tx table.tx-poblacion td { border: 0; border-bottom: 1px solid var(--tx-borde); padding: 3px 6px; background: none; }
+.tx-poblacion tr.mejor td { font-weight: 700; }
+.tx-poblacion td i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.tx-bits b { display: inline-block; width: 15px; text-align: center; font: 600 12px 'JetBrains Mono', ui-monospace, monospace; border-radius: 3px; margin-right: 1px; }
+.tx-bits b.b1 { background: var(--tx-primario); color: #fff; }
+.tx-bits b.b0 { background: var(--tx-borde); color: var(--tx-texto-suave); }
+
+/* Barras de puntaje */
+.tx-barra { display: inline-block; vertical-align: middle; width: 90px; height: 8px; border-radius: 99px; background: var(--tx-borde); overflow: hidden; margin-right: 6px; }
+.tx-barra span { display: block; height: 100%; background: var(--tx-primario); border-radius: 99px; transition: width .4s; }
+.tx-barra.bm25 span { background: var(--tx-alerta); }
+.tx-barra.vector span { background: var(--tx-acento); }
+.tx-barra.vacia { opacity: .5; }
+
+/* Panel RAG */
+.tx-rag > summary { cursor: pointer; font-weight: 600; color: var(--tx-primario); }
+.tx-rag > summary small { font-weight: 400; color: var(--tx-texto-suave); margin-left: 4px; }
+.tx-rag[open] > summary { margin-bottom: 8px; }
+.tx-rag ol { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.tx-rag li { background: var(--tx-superficie); border: 1px solid var(--tx-borde); border-radius: 10px; padding: 8px 10px; }
+.tx-frag-cab { margin-bottom: 4px; }
+.tx-frag-cab small { color: var(--tx-texto-suave); margin-left: 6px; font-size: 11px; }
+.tx-punt { display: grid; grid-template-columns: 74px 100px 1fr; align-items: center; font-size: 12px; }
+.tx-punt span:first-child { color: var(--tx-texto-suave); }
+.tx-punt em { font-style: normal; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px; }
+.tx-rag details summary { font-size: 12px; cursor: pointer; color: var(--tx-texto-suave); margin-top: 4px; }
+
+/* Comparar */
+.tx-comparar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 640px) { .tx-comparar { grid-template-columns: 1fr; } }
+.tx-col { border: 1px solid var(--tx-borde); border-radius: 12px; background: var(--tx-superficie); display: flex; flex-direction: column; overflow: hidden; }
+.tx-col header { padding: 8px 12px; font-weight: 700; }
+.tx-col header small { font-weight: 400; color: var(--tx-texto-suave); margin-left: 4px; }
+.tx-col header { border-bottom: 1px solid var(--tx-borde); }
+.tx-col.sin header { background: color-mix(in srgb, var(--tx-alerta) 16%, transparent); color: var(--tx-alerta); }
+.tx-col.con header { background: color-mix(in srgb, var(--tx-bien) 16%, transparent); color: var(--tx-bien); }
+.tx-cuerpo { padding: 8px 12px; flex: 1; }
+.tx-col footer { padding: 6px 12px; font-size: 11.5px; color: var(--tx-texto-suave); border-top: 1px dashed var(--tx-borde); }
+.tx-fuentes { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 8px; }
+.tx-fuente { font-size: 11.5px; background: var(--tx-suave); border-radius: 999px; padding: 2px 8px; cursor: help; }
+.tx-nodisp { color: var(--tx-texto-suave); font-style: italic; }
+
+/* Botón y ventana del QR */
+.tx-qr-boton {
+  position: fixed; left: 16px; bottom: 16px; z-index: 50; font: 600 14px system-ui, sans-serif; padding: 10px 14px;
+  border-radius: 999px; border: 0; background: var(--primario, #4f46e5); color: #fff; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,.2);
+}
+.tx-qr-modal { position: fixed; inset: 0; z-index: 60; background: rgba(10, 12, 30, .6); display: grid; place-items: center; }
+.tx-qr-modal[hidden] { display: none; }
+.tx-qr-caja { position: relative; background: var(--fondo-2, #0a0c18); color: var(--texto, #eef1ff); border: 1px solid var(--borde, rgba(255,255,255,.1)); border-radius: 16px; padding: 34px 28px 22px; text-align: center; max-width: 92vw; }
+.tx-qr-caja h3 { margin: 0 0 10px; }
+.tx-qr-caja canvas { width: min(320px, 70vw); height: auto; image-rendering: pixelated; border-radius: 8px; }
+.tx-qr-url { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; word-break: break-all; margin: 8px 0; }
+.tx-qr-cerrar { position: absolute; top: 8px; right: 10px; border: 0; background: none; color: inherit; font-size: 20px; cursor: pointer; }
+.tx-qr-descargar { display: inline-block; background: var(--primario, #8b7bff); color: #fff; border-radius: 8px; padding: 6px 12px; text-decoration: none; }
+@media print, (max-width: 600px) { .tx-qr-boton { display: none; } }
+
+/* Si agregaste el cuarto botón de modo (Comparar), en celular caben los 4 en una fila */
+@media (max-width: 900px) { .modos:has(> :nth-child(4)) { grid-template-columns: repeat(4, 1fr); } }
+.tx-correccion { font-size: 12.5px; background: color-mix(in srgb, var(--tx-alerta) 14%, transparent); color: var(--tx-alerta); border: 1px solid color-mix(in srgb, var(--tx-alerta) 35%, transparent); border-radius: 8px; padding: 4px 8px; margin: 0 0 8px; }

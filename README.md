@@ -126,18 +126,26 @@ respuesta redactada, usa un banco de preguntas de respaldo en el quiz y el labor
 2. Elige un nombre (por ejemplo `tutor-ia`), **SDK: Docker**, plantilla **Blank**, hardware **CPU basic (free)**,
    visibilidad **Public**.
 3. En el Space, ve a **Settings → Variables and secrets → New secret** y crea `OPENROUTER_API_KEY` con tu clave.
-4. Sube el código al repositorio del Space:
+4. Sube el código al Space. La forma más simple es desde el navegador: en el Space abre
+   **Files → + Contribute → Upload files**, arrastra el contenido de la carpeta del proyecto
+   (`Dockerfile`, `README.md`, `config.yaml`, `requirements.txt` y las carpetas `tutor/`, `web/` y `data/diapositivas/`)
+   y pulsa **Commit changes to main**. No subas `.env`, `.venv/` ni `data/indice/`.
+   Los PDF se suben sin configurar nada (Hugging Face los guarda como archivos grandes automáticamente).
+
+   Alternativa por consola (también maneja los PDF sola):
 
    ```bash
-   git remote add space https://huggingface.co/spaces/<tu-usuario>/tutor-ia
-   git push space main
+   pip install huggingface_hub
+   hf auth login                       # pega un token con permiso de escritura (Settings → Access Tokens)
+   hf upload <tu-usuario>/tutor-ia . . --repo-type=space --exclude ".env" ".venv/*" "data/indice/*" "application.log"
    ```
 
-   Hugging Face pide un token de acceso con permiso de escritura como contraseña
-   (Settings → Access Tokens). Si `git push` rechaza los PDF por ser binarios, ejecuta
-   `git lfs install && git lfs track "*.pdf"`, haz commit y vuelve a enviar.
-5. El Space construye la imagen con el `Dockerfile` (5 a 10 minutos la primera vez) y queda publicado en
-   `https://<tu-usuario>-tutor-ia.hf.space`.
+   Con `git push` normal Hugging Face rechaza los PDF por ser binarios; por eso se recomiendan las dos opciones anteriores.
+5. El Space construye la imagen con el `Dockerfile` (5 a 10 minutos la primera vez). Sigue el progreso en la
+   pestaña **Logs**; cuando diga `Tutor IA listo` queda publicado en `https://<tu-usuario>-tutor-ia.hf.space`.
+6. **Código QR para la diapositiva final:** abre esa dirección y pulsa el botón **📱 QR** (abajo a la izquierda).
+   Muestra el QR del sitio y permite descargarlo en PNG. Si quieres que el QR apunte a otra dirección, agrega en
+   el `<head>` de `web/index.html`: `<meta name="tutor-qr-url" content="https://<tu-usuario>-tutor-ia.hf.space">`.
 
 Un Space gratuito se suspende tras un tiempo sin visitas. **Ábrelo unos minutos antes de la sustentación**
 para que esté despierto.
@@ -148,6 +156,15 @@ para que esté despierto.
 docker build -t tutor-ia .
 docker run -p 7860:7860 --env-file .env tutor-ia
 ```
+
+## Funciones para la sustentación
+
+| Función | Cómo se usa | Dónde está el código |
+| --- | --- | --- |
+| Laboratorio paso a paso | Laboratorio → elige un algoritmo; usa ▶ Reproducir, ◀ ▶ o la barra | `tutor/laboratorio.py` (datos `visual`), `web/extras.js` |
+| Panel "¿Cómo encontré esta respuesta?" | Aparece bajo cada respuesta de Consultar | `tutor/conocimiento.py` (puntajes), `tutor/extras.py`, `web/extras.js` |
+| Con RAG vs. sin RAG | Botón **Comparar** o escribe `compara: <pregunta>` | `tutor/extras.py` (estados `comparar_*`), `web/extras.js` |
+| Código QR | Botón **📱 QR** en la página | `web/extras.js`, `web/vendor/qrcode.js` |
 
 ## Configuración
 

@@ -20,7 +20,7 @@ from baf.exceptions.logger import logger as baf_logger  # noqa: E402
 from baf.nlp.llm.llm_openrouter import LLMOpenRouter  # noqa: E402
 from baf.platforms import websocket  # noqa: E402
 
-from tutor import conocimiento, quiz  # noqa: E402
+from tutor import conocimiento, extras, quiz  # noqa: E402
 from tutor.laboratorio import EXPERIMENTOS  # noqa: E402
 from tutor.servidor_web import activar_servidor_web  # noqa: E402
 
@@ -73,8 +73,9 @@ LLMS = [llm_principal, llm_respaldo] if MODELO_RESPALDO != MODELO_PRINCIPAL else
 PROMPT_RAG = (
     "Eres Tutor IA, el tutor de la asignatura Sistemas Inteligentes. Responde SIEMPRE en español, "
     "de forma clara y didáctica, usando SOLO la información del contexto (fragmentos de las diapositivas del curso). "
-    "Si el contexto no contiene la respuesta, di exactamente: 'Eso no aparece en el material del curso.' y sugiere "
-    "un tema relacionado que sí esté. Usa como máximo 6 frases; puedes usar viñetas y negritas en Markdown."
+    "La pregunta puede tener errores de ortografía (por ejemplo 'peceptrón' por 'perceptrón'): interprétala. "
+    "Si el contexto trata el tema, aunque sea en parte, responde con lo que dice. Solo si no tiene ninguna relación, "
+    "di: 'Eso no aparece en el material del curso.' y sugiere un tema relacionado que sí esté. Usa como máximo 6 frases; puedes usar viñetas y negritas en Markdown."
 )
 rag, _fragmentos = conocimiento.crear_rag(
     agent, llm_name=MODELO_PRINCIPAL,
@@ -113,7 +114,7 @@ lab_elegir = agent.new_state('lab_elegir_algoritmo')
 lab_ejecutar = agent.new_state('lab_ejecutar')
 lab_explicar = agent.new_state('lab_explicar')
 
-OPCIONES_MENU = ['Consultar', 'Quiz', 'Laboratorio', 'Ayuda']
+OPCIONES_MENU = ['Consultar', 'Quiz', 'Laboratorio', 'Comparar', 'Ayuda']
 
 
 def texto_usuario(session: Session) -> str:
@@ -151,7 +152,8 @@ def ayuda_body(session: Session):
         "- **Consultar:** pregúntame lo que quieras del curso; busco en las diapositivas y te cito la fuente.\n"
         "- **Quiz:** eliges una unidad y te hago 5 preguntas con corrección inmediata.\n"
         "- **Laboratorio:** ejecuto búsquedas (amplitud, profundidad, A*) y algoritmos genéticos "
-        "sobre los problemas de clase y te explico el resultado.\n\n"
+        "sobre los problemas de clase y te explico el resultado.\n"
+        "- **Comparar:** misma pregunta respondida por el LLM solo y por mí con las diapositivas (RAG).\n\n"
         "Escribe **menú** en cualquier momento para volver al inicio."
     ))
 
@@ -180,6 +182,7 @@ def responder_body(session: Session):
         try:
             respuesta = rag.run(pregunta, llm_name=llm.name)
             plataforma.reply_rag(session, respuesta)
+            plataforma.reply_html(session, extras.html_panel_rag(pregunta, respuesta.docs))  # [extras] panel RAG
             return
         except Exception as error:
             logger.warning('Fallo del RAG con %s: %s', llm.name, error)
@@ -192,6 +195,7 @@ def responder_body(session: Session):
               + ' '.join(d.page_content.split('\n', 1)[-1].split())[:500] for d in docs]
     plataforma.reply_markdown(session, 'El modelo de lenguaje no está disponible en este momento. '
                                        'Esto es lo que dicen las diapositivas:\n\n' + '\n\n'.join(partes))
+    plataforma.reply_html(session, extras.html_panel_rag(pregunta, docs))  # [extras] panel RAG
 
 
 consulta.set_body(consulta_body)
@@ -303,8 +307,9 @@ def lab_ejecutar_body(session: Session):
         return
     resultado = EXPERIMENTOS[nombre]()
     plataforma.reply_markdown(session, resultado['markdown'])
-    if 'grafico_svg' in resultado:
-        plataforma.reply_html(session, f'<div class="grafico">{resultado["grafico_svg"]}</div>')
+    visual = extras.html_laboratorio(resultado)  # [extras] animación paso a paso (o gráfico SVG)
+    if visual:
+        plataforma.reply_html(session, visual)
     session.set('lab', {'titulo': resultado['titulo'], 'traza': resultado['traza']})
 
 
@@ -366,6 +371,12 @@ lab_elegir.when_no_intent_matched().go_to(lab_ejecutar)
 lab_ejecutar.go_to(lab_explicar)
 navegacion(lab_explicar, incluir_lab=False)
 lab_explicar.when_no_intent_matched().go_to(lab_ejecutar)
+
+# [extras] Modo Comparar: LLM solo vs. tutor con RAG
+extras.registrar_comparacion(
+    agent, plataforma, LLMS, rag, estado_menu=menu, intent_menu=intent_menu,
+    estados_origen=(menu, consulta, responder, despedida, quiz_resultado, lab_explicar),
+)
 
 if __name__ == '__main__':
     activar_servidor_web()

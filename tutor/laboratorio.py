@@ -5,6 +5,7 @@ Cada función ejecuta un algoritmo visto en clase y devuelve un diccionario con:
 - ``markdown``: resultado listo para mostrar en el chat
 - ``traza``: resumen en texto plano que el LLM usa para explicar el resultado
 - ``grafico_svg`` (opcional): gráfico en SVG
+- ``visual`` (opcional): datos para la animación paso a paso de ``web/extras.js``
 
 Los problemas están tomados de las diapositivas del curso:
 - Misioneros y caníbales (2 y 2, bote de 2): búsquedas no informadas.
@@ -97,12 +98,18 @@ def misioneros_canibales(estrategia: str = 'amplitud', total_m: int = 2, total_c
         f"- **Nodos expandidos:** {expandidos}\n"
         f"- **Estados distintos generados:** {len(visitados)}"
     )
+    visual = {
+        'tipo': 'rio', 'titulo': titulo, 'total_m': total_m, 'total_c': total_c, 'expandidos': expandidos,
+        'pasos': [{'m': inicio[0], 'c': inicio[1], 'bote': inicio[2], 'accion': 'Estado inicial'}] +
+                 [{'m': e[0], 'c': e[1], 'bote': e[2], 'accion': a} for a, e in solucion],
+        'orden_expansion': [list(e) for e in orden_expansion],
+    }
     traza = (
         f"{titulo}. Solución de {len(solucion)} pasos; nodos expandidos: {expandidos}; "
         f"estados generados: {len(visitados)}. Orden de expansión: {orden_expansion}. "
         f"Acciones: {[a for a, _ in solucion]}"
     )
-    return {'titulo': titulo, 'markdown': markdown, 'traza': traza}
+    return {'titulo': titulo, 'markdown': markdown, 'traza': traza, 'visual': visual}
 
 
 # --------------------------------------------------------------------------------------
@@ -158,9 +165,12 @@ def ocho_puzzle(algoritmo: str = 'a_estrella', heuristica: str = 'manhattan',
     mejor_g = {inicial: 0}
     expandidos = 0
     solucion = None
+    registro = []  # orden de expansión con g, h y f de cada nodo (para la animación)
     while frontera and expandidos < limite:
-        _, _, estado, camino = heapq.heappop(frontera)
+        f_nodo, _, estado, camino = heapq.heappop(frontera)
         expandidos += 1
+        if len(registro) < 400:
+            registro.append({'estado': list(estado), 'g': len(camino), 'h': h(estado, meta), 'f': f_nodo})
         if estado == meta:
             solucion = camino
             break
@@ -192,12 +202,23 @@ def ocho_puzzle(algoritmo: str = 'a_estrella', heuristica: str = 'manhattan',
         f"- **Nodos expandidos:** {expandidos}\n"
         f"- **Función de evaluación:** {'f(n) = g(n) + h(n)' if algoritmo == 'a_estrella' else 'f(n) = h(n)'}"
     )
+    camino_estados = {tuple(inicial)} | {tuple(e) for _, e in solucion}
+    for nodo in registro:
+        nodo['en_solucion'] = tuple(nodo['estado']) in camino_estados
+    visual = {
+        'tipo': 'puzzle', 'titulo': titulo, 'algoritmo': nombre_alg, 'heuristica': nombre_h,
+        'evaluacion': 'f = g + h' if algoritmo == 'a_estrella' else 'f = h',
+        'meta': list(meta), 'expandidos_total': expandidos, 'expandidos': registro,
+        'solucion': [{'estado': list(inicial), 'accion': 'Estado inicial', 'g': 0, 'h': h(inicial, meta)}] +
+                    [{'estado': list(e), 'accion': a, 'g': k, 'h': h(e, meta)}
+                     for k, (a, e) in enumerate(solucion, start=1)],
+    }
     traza = (
         f"{titulo}. f(n) = {'g+h' if algoritmo == 'a_estrella' else 'h'}. Solución de {len(solucion)} movimientos, "
         f"{expandidos} nodos expandidos. h inicial = {h(inicial, meta)}. "
         f"Acciones: {[a for a, _ in solucion]}"
     )
-    return {'titulo': titulo, 'markdown': markdown, 'traza': traza}
+    return {'titulo': titulo, 'markdown': markdown, 'traza': traza, 'visual': visual}
 
 
 # --------------------------------------------------------------------------------------
@@ -294,8 +315,11 @@ def algoritmo_genetico(problema: str = 'clase', tam_poblacion: int = 6, generaci
         mejor = (poblacion[mejor_idx], aptitudes[mejor_idx])
         if mejor_global is None or mejor[1] > mejor_global[1]:
             mejor_global = (mejor[0], mejor[1], gen)
+        total_apt = sum(aptitudes) or 1
         historial.append({'generacion': gen, 'mejor': mejor[1], 'promedio': sum(aptitudes) / len(aptitudes),
-                          'cromosoma': ''.join(map(str, mejor[0]))})
+                          'cromosoma': ''.join(map(str, mejor[0])),
+                          'poblacion': [{'c': ''.join(map(str, ind)), 'z': round(apt, 2),
+                                         'p': round(apt / total_apt, 3)} for ind, apt in zip(poblacion, aptitudes)]})
         if gen == generaciones:
             break
         nueva = [mejor[0]]  # elitismo: el mejor pasa directo
@@ -329,8 +353,14 @@ def algoritmo_genetico(problema: str = 'clase', tam_poblacion: int = 6, generaci
         f"generación {gen_mejor}. Evolución del mejor Z: {[round(h['mejor'], 2) for h in historial]}. "
         f"Promedio: {[round(h['promedio'], 2) for h in historial]}."
     )
+    visual = {
+        'tipo': 'ag', 'titulo': titulo, 'descripcion': descripcion,
+        'parametros': {'poblacion': tam_poblacion, 'p_cruce': p_cruce, 'p_mutacion': p_mutacion},
+        'generaciones': [{'g': h['generacion'], 'mejor': round(h['mejor'], 2), 'promedio': round(h['promedio'], 2),
+                          'poblacion': h['poblacion']} for h in historial],
+    }
     resultado = {'titulo': titulo, 'markdown': markdown, 'traza': traza,
-                 'grafico_svg': grafico_aptitud_svg(historial)}
+                 'grafico_svg': grafico_aptitud_svg(historial), 'visual': visual}
     return resultado
 
 
