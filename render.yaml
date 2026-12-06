@@ -1,0 +1,17 @@
+# Blueprint de Render: crea el servicio web gratuito a partir del Dockerfile.
+# En Render: New → Blueprint → elige este repositorio. Te pedirá el valor de OPENROUTER_API_KEY.
+services:
+  - type: web
+    name: tutor-ia
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /salud
+    autoDeploy: true
+    envVars:
+      - key: OPENROUTER_API_KEY
+        sync: false          # secreto: se escribe en el panel de Render, nunca en el repositorio
+      - key: PORT
+        value: "7860"
+      - key: EMBEDDINGS
+        value: openrouter

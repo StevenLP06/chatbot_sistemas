@@ -1,6 +1,8 @@
 .venv/
 .env
-data/indice/
 __pycache__/
 *.pyc
 application.log
+# El índice se ignora, salvo el de OpenRouter: subirlo evita recalcular embeddings en cada arranque del servidor
+data/indice/*
+!data/indice/embeddingsopenrouter_*.json

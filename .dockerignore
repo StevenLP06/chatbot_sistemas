@@ -1,7 +1,7 @@
 .venv
 .env
-data/indice
 __pycache__
 *.pyc
 .git
 application.log
+data/indice/embeddingshash_*.json

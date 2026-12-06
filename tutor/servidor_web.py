@@ -7,6 +7,7 @@ Así basta un solo puerto público (por ejemplo en Hugging Face Spaces o Render)
 from __future__ import annotations
 
 import functools
+import json
 import mimetypes
 from http import HTTPStatus
 from pathlib import Path
@@ -22,6 +23,7 @@ def _respuesta(estado: HTTPStatus, cuerpo: bytes, tipo: str) -> Response:
         ('Content-Type', tipo),
         ('Content-Length', str(len(cuerpo))),
         ('Cache-Control', 'no-cache'),
+        ('Access-Control-Allow-Origin', '*'),  # por si la página se abre desde otro servidor (p. ej. Live Server)
     ])
     return Response(estado.value, estado.phrase, cabeceras, cuerpo)
 
@@ -35,6 +37,13 @@ def servir_estaticos(connection, request):
         ruta = '/index.html'
     if ruta == '/salud':
         return _respuesta(HTTPStatus.OK, b'ok', 'text/plain; charset=utf-8')
+    if ruta.startswith('/extras/') and ruta.endswith('.json'):  # datos de las visualizaciones (tutor/extras.py)
+        from tutor.extras import obtener_datos
+        datos = obtener_datos(ruta[len('/extras/'):-len('.json')])
+        if datos is None:
+            return _respuesta(HTTPStatus.NOT_FOUND, b'{}', 'application/json; charset=utf-8')
+        cuerpo = json.dumps(datos, ensure_ascii=False).encode('utf-8')
+        return _respuesta(HTTPStatus.OK, cuerpo, 'application/json; charset=utf-8')
     archivo = (CARPETA_WEB / ruta.lstrip('/')).resolve()
     if CARPETA_WEB not in archivo.parents or not archivo.is_file():
         return _respuesta(HTTPStatus.NOT_FOUND, 'No encontrado'.encode(), 'text/plain; charset=utf-8')

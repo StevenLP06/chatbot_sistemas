@@ -1,13 +1,3 @@
----
-title: Tutor IA
-emoji: 🤖
-colorFrom: indigo
-colorTo: green
-sdk: docker
-app_port: 7860
-pinned: false
----
-
 # Tutor IA · Sistemas Inteligentes
 
 Chatbot tutor de la asignatura **Sistemas Inteligentes**, construido con
@@ -17,8 +7,6 @@ Chatbot tutor de la asignatura **Sistemas Inteligentes**, construido con
 - **Quiz:** genera 5 preguntas de opción múltiple por unidad, corrige y da una nota.
 - **Laboratorio:** ejecuta los algoritmos de clase (misioneros y caníbales con amplitud y profundidad,
   8-puzle con A* y primero el mejor, algoritmos genéticos) y un LLM explica el resultado.
-
-> El bloque entre `---` al inicio de este archivo es la configuración que necesita Hugging Face Spaces. No lo borres.
 
 ## Estructura
 
@@ -31,12 +19,15 @@ tutor-ia/
 │   ├── ligero.py          # Evita cargar la interfaz Streamlit de BAF, que no se usa
 │   ├── quiz.py            # Generación y corrección de quizzes
 │   ├── laboratorio.py     # Algoritmos de búsqueda y genéticos
+│   ├── extras.py          # Visualizaciones, panel del RAG y modo Comparar
+│   ├── diagnostico.py     # Revisa qué recupera el RAG: python -m tutor.diagnostico "pregunta"
 │   └── servidor_web.py    # Sirve la página web en el mismo puerto del WebSocket
-├── web/                   # Interfaz del chat (HTML, CSS, JavaScript)
+├── web/                   # Interfaz del chat (HTML, CSS, JavaScript); extras.js/.css = visualizaciones
 ├── data/diapositivas/     # PDF del curso (base de conocimiento)
 ├── config.yaml            # Configuración de BAF (idioma, umbral de intents, puerto)
 ├── requirements.txt
 ├── Dockerfile
+├── render.yaml            # Despliegue gratuito en Render
 └── .env.example           # Plantilla de variables de entorno
 ```
 
@@ -120,35 +111,37 @@ EMBEDDINGS=hash python -m tutor.agente
 Sin clave, el tutor sigue funcionando: muestra los fragmentos de diapositivas más relevantes en lugar de una
 respuesta redactada, usa un banco de preguntas de respaldo en el quiz y el laboratorio funciona completo.
 
-## Despliegue público en Hugging Face Spaces (gratis)
+## Despliegue público gratis en Render
 
-1. Crea una cuenta en [huggingface.co](https://huggingface.co) y luego **New Space**.
-2. Elige un nombre (por ejemplo `tutor-ia`), **SDK: Docker**, plantilla **Blank**, hardware **CPU basic (free)**,
-   visibilidad **Public**.
-3. En el Space, ve a **Settings → Variables and secrets → New secret** y crea `OPENROUTER_API_KEY` con tu clave.
-4. Sube el código al Space. La forma más simple es desde el navegador: en el Space abre
-   **Files → + Contribute → Upload files**, arrastra el contenido de la carpeta del proyecto
-   (`Dockerfile`, `README.md`, `config.yaml`, `requirements.txt` y las carpetas `tutor/`, `web/` y `data/diapositivas/`)
-   y pulsa **Commit changes to main**. No subas `.env`, `.venv/` ni `data/indice/`.
-   Los PDF se suben sin configurar nada (Hugging Face los guarda como archivos grandes automáticamente).
+Hugging Face ya no ofrece Spaces Docker gratis, así que se usa el plan **Free** de Render
+(servicio web con Docker y WebSocket, 512 MB de RAM, se duerme tras 15 minutos sin visitas y tarda
+cerca de un minuto en despertar).
 
-   Alternativa por consola (también maneja los PDF sola):
+1. **Precalcula el índice** (una vez, en tu computador, con la clave en `.env`): arranca el tutor con
+   `python -m tutor.agente` y espera a ver `Tutor IA listo`. Debe aparecer el archivo
+   `data/indice/embeddingsopenrouter_429.json`. Ese archivo sí se sube al repositorio (el `.gitignore` lo permite);
+   así el servidor no recalcula los embeddings en cada arranque.
+2. **Sube el proyecto a GitHub** (repositorio público o privado). Con Git Bash, dentro de la carpeta del proyecto:
 
    ```bash
-   pip install huggingface_hub
-   hf auth login                       # pega un token con permiso de escritura (Settings → Access Tokens)
-   hf upload <tu-usuario>/tutor-ia . . --repo-type=space --exclude ".env" ".venv/*" "data/indice/*" "application.log"
+   git init
+   git add .
+   git status            # revisa que NO aparezca .env ni .venv
+   git commit -m "Tutor IA"
+   git branch -M main
+   git remote add origin https://github.com/<tu-usuario>/tutor-ia.git
+   git push -u origin main
    ```
 
-   Con `git push` normal Hugging Face rechaza los PDF por ser binarios; por eso se recomiendan las dos opciones anteriores.
-5. El Space construye la imagen con el `Dockerfile` (5 a 10 minutos la primera vez). Sigue el progreso en la
-   pestaña **Logs**; cuando diga `Tutor IA listo` queda publicado en `https://<tu-usuario>-tutor-ia.hf.space`.
-6. **Código QR para la diapositiva final:** abre esa dirección y pulsa el botón **📱 QR** (abajo a la izquierda).
-   Muestra el QR del sitio y permite descargarlo en PNG. Si quieres que el QR apunte a otra dirección, agrega en
-   el `<head>` de `web/index.html`: `<meta name="tutor-qr-url" content="https://<tu-usuario>-tutor-ia.hf.space">`.
-
-Un Space gratuito se suspende tras un tiempo sin visitas. **Ábrelo unos minutos antes de la sustentación**
-para que esté despierto.
+3. **Crea el servicio en Render:** entra a [render.com](https://render.com) con tu cuenta de GitHub →
+   **New → Blueprint** → elige el repositorio. Render lee `render.yaml`, crea el servicio `tutor-ia`
+   (Docker, plan Free) y te pide el valor de `OPENROUTER_API_KEY`: pega ahí tu clave.
+   (Alternativa sin Blueprint: **New → Web Service** → repositorio → Language **Docker** → Instance type **Free**
+   → en **Environment** agrega `OPENROUTER_API_KEY` y `PORT=7860`.)
+4. La primera construcción tarda de 5 a 10 minutos. Cuando el log diga `Tutor IA listo`, el sitio queda en
+   `https://tutor-ia.onrender.com` (o el nombre que Render asigne). Cada `git push` vuelve a publicarlo.
+5. **Antes de la sustentación** abre la página 3 a 5 minutos antes y haz una pregunta, para que el servicio esté
+   despierto.
 
 ### Con Docker en cualquier servidor
 
@@ -164,7 +157,6 @@ docker run -p 7860:7860 --env-file .env tutor-ia
 | Laboratorio paso a paso | Laboratorio → elige un algoritmo; usa ▶ Reproducir, ◀ ▶ o la barra | `tutor/laboratorio.py` (datos `visual`), `web/extras.js` |
 | Panel "¿Cómo encontré esta respuesta?" | Aparece bajo cada respuesta de Consultar | `tutor/conocimiento.py` (puntajes), `tutor/extras.py`, `web/extras.js` |
 | Con RAG vs. sin RAG | Botón **Comparar** o escribe `compara: <pregunta>` | `tutor/extras.py` (estados `comparar_*`), `web/extras.js` |
-| Código QR | Botón **📱 QR** en la página | `web/extras.js`, `web/vendor/qrcode.js` |
 
 ## Configuración
 

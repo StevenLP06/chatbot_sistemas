@@ -18,6 +18,9 @@ import html
 import json
 import logging
 import re
+import threading
+import uuid
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 
 from baf.core.session import Session
@@ -37,11 +40,33 @@ _PALABRAS_DISPARADOR = r'(modo\s+)?compar(ar|a|acion|ación|e|emos)(\s+respuesta
 # ======================================================================================
 # Utilidades HTML
 # ======================================================================================
+# Últimos datos enviados, para que web/extras.js los pida por HTTP (GET /extras/<id>.json) si la interfaz
+# eliminó el atributo data-datos al sanear el HTML. Así la visualización no depende de cómo app.js pinta el HTML.
+_DATOS: 'OrderedDict[str, dict]' = OrderedDict()
+_CERROJO = threading.Lock()
+_MAXIMO_GUARDADOS = 300
+
+
+def obtener_datos(identificador: str):
+    with _CERROJO:
+        return _DATOS.get(identificador)
+
+
 def html_extra(tipo: str, datos: dict, respaldo: str = '') -> str:
-    """Construye el <div class="tutor-extra"> que hidrata web/extras.js."""
+    """Construye el bloque que web/extras.js convierte en componente interactivo.
+
+    Lleva tres pistas, por si la interfaz sanea el HTML: la clase y los atributos data-*, y además una marca
+    de texto ⟦tx:tipo:id⟧ con la que extras.js lo encuentra y pide los datos al servidor.
+    """
+    identificador = uuid.uuid4().hex[:12]
+    with _CERROJO:
+        _DATOS[identificador] = {'tipo': tipo, 'datos': datos}
+        while len(_DATOS) > _MAXIMO_GUARDADOS:
+            _DATOS.popitem(last=False)
     texto_json = json.dumps(datos, ensure_ascii=False, separators=(',', ':'))
-    return (f'<div class="tutor-extra" data-tipo="{html.escape(tipo)}" '
-            f'data-datos="{html.escape(texto_json, quote=True)}">{respaldo}</div>')
+    marca = f'<p class="tx-marca">⏳ Cargando visualización… <small>⟦tx:{html.escape(tipo)}:{identificador}⟧</small></p>'
+    return (f'<div class="tutor-extra" data-tipo="{html.escape(tipo)}" data-id="{identificador}" '
+            f'data-datos="{html.escape(texto_json, quote=True)}">{marca}{respaldo}</div>')
 
 
 def _limpiar(texto: str, maximo: int = 420) -> str:
@@ -95,8 +120,7 @@ def html_laboratorio(resultado: dict) -> str:
     svg = resultado.get('grafico_svg', '')
     if not visual:
         return f'<div class="grafico">{svg}</div>' if svg else ''
-    respaldo = f'<div class="grafico">{svg}</div>' if svg else '<em>Visualización paso a paso</em>'
-    return html_extra(visual['tipo'], visual, respaldo)
+    return html_extra(visual['tipo'], visual, '')
 
 
 # ======================================================================================
